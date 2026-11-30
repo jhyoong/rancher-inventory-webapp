@@ -4,7 +4,7 @@ A web app that keeps a daily inventory of every downstream cluster managed by on
 
 The full design is in [Rancher Inventory Tool Implementation Plan (single image, airgap).md](<Rancher Inventory Tool Implementation Plan (single image, airgap).md>).
 
-Status: version 1.2.0. Plans 1 and 2, the migration views, migration tracking, custom columns and cluster members are built and tested on the dev machine against the dev Rancher, in Docker, including a restore and an upgrade drill. The Rancher users page (1.2.0) is covered by offline tests only so far. The `linux/amd64` image is built for the airgap; the install on the airgap host itself is not done yet (see [Airgap install](#airgap-install)).
+Status: version 1.2.1. Plans 1 and 2, the migration views, migration tracking, custom columns and cluster members are built and tested on the dev machine against the dev Rancher, in Docker, including a restore and an upgrade drill. The Rancher users page (1.2.0) is covered by offline tests only so far. The `linux/amd64` image is built for the airgap; the install on the airgap host itself is not done yet (see [Airgap install](#airgap-install)).
 
 ## Contents
 
@@ -417,7 +417,7 @@ cd /opt/rancher-inventory
 
 # 1. Check URLs, tokens, CA files and RBAC for every site
 docker run --rm --env-file .env -v $PWD/config:/config:ro \
-  rancher-inventory:1.2.0 check-config
+  rancher-inventory:1.2.1 check-config
 
 # 2. Run
 docker run -d --name rancher-inventory --restart unless-stopped \
@@ -426,7 +426,7 @@ docker run -d --name rancher-inventory --restart unless-stopped \
   -v $PWD/data:/data \
   -p 8443:8443 \
   --read-only --tmpfs /tmp --cap-drop ALL \
-  rancher-inventory:1.2.0
+  rancher-inventory:1.2.1
 ```
 
 `check-config` reports for each site: URL reachable and TLS trusted, token valid and days to expiry, number of clusters visible, and which kinds return 403 on one sample cluster. Fix any 403 by adding the missing rule to the RoleTemplate.
@@ -442,10 +442,10 @@ The image tar is built on a connected machine and carried across. Nothing is dow
 The build installs exactly the package versions in `uv.lock`, checked by hash. Build for the CPU architecture of the airgap VM (`linux/amd64` here; use `linux/arm64` if `uname -m` on the VM prints `aarch64`).
 
 ```bash
-docker buildx build --platform linux/amd64 -t rancher-inventory:1.2.0 --load .
+docker buildx build --platform linux/amd64 -t rancher-inventory:1.2.1 --load .
 mkdir -p dist
-docker save rancher-inventory:1.2.0 | gzip > dist/rancher-inventory-1.2.0.tar.gz
-(cd dist && shasum -a 256 rancher-inventory-1.2.0.tar.gz > rancher-inventory-1.2.0.tar.gz.sha256)
+docker save rancher-inventory:1.2.1 | gzip > dist/rancher-inventory-1.2.1.tar.gz
+(cd dist && shasum -a 256 rancher-inventory-1.2.1.tar.gz > rancher-inventory-1.2.1.tar.gz.sha256)
 ```
 
 Carry across: the tar, its `.sha256` file, `config/sites.yaml`, any CA and TLS files, and `deploy/` if you use the extended role. Do not carry `.env`; write it on the airgap host.
@@ -457,8 +457,8 @@ Carry across: the tar, its `.sha256` file, `config/sites.yaml`, any CA and TLS f
 curl -m 5 https://pypi.org
 
 # 1. Verify and load the image
-sha256sum -c rancher-inventory-1.2.0.tar.gz.sha256
-docker load < rancher-inventory-1.2.0.tar.gz
+sha256sum -c rancher-inventory-1.2.1.tar.gz.sha256
+docker load < rancher-inventory-1.2.1.tar.gz
 
 # 2. Folders and .env as in "Files on the host" and "The .env file"
 sudo chown 10001 /opt/rancher-inventory/data
@@ -508,13 +508,13 @@ Upgrading from 1.1.x to 1.2.0 moves the database from schema 6 to schema 7 (`007
 
 The pages are built for planning a move from VMware and NSX to Nutanix NKP.
 
-- **Overview (`/`)**: a site picker, fleet totals, charts, a list of clusters that switches between Table and Cards, and a "Removed from Rancher" table. The summary charts show totals, not one bar per cluster, so they stay readable as the fleet grows: capacity, clusters by class, clusters per flag, the 10 largest clusters (switch between vCPU and memory), clusters per site by class, floating IP needs by source, node operating system images, and persistent volumes by storage class.
+- **Overview (`/`)**: a site picker, fleet totals, charts, a table of clusters, and a "Removed from Rancher" table. The summary charts show totals, not one bar per cluster, so they stay readable as the fleet grows: capacity, clusters by class, clusters per flag, the 10 largest clusters (switch between vCPU and memory), clusters per site by class, floating IP needs by source, node operating system images, and persistent volumes by storage class.
 - **Remaining / All clusters**: a toggle on the overview. "Remaining" is the default and counts only clusters with status not started, planned or in progress. "All" counts every cluster.
 - **Migration progress charts** (on the overview): clusters per status, status per site, and status per wave.
 - **Migration tracking**: each cluster has a status (not started, planned, in progress, migrated, decommissioned, won't migrate), a wave and a note. Edit them on the cluster page, where the change history is also shown. Both roles, admin and viewer, can edit them. The collector does not change them.
 - **Bulk edit**: on the cluster lists, tick clusters and set a status or a wave, or clear the wave, for all of them at once. Notes are not changed in bulk.
 - **Removed from Rancher**: clusters that the collector no longer sees in Rancher. A row is highlighted when the cluster is not marked migrated, decommissioned or won't migrate. Status, wave and note can be edited here too.
-- **Clusters (`/clusters`)**: the same Table and Cards views, with filters for flags, labels (cluster, node and machine pool labels), status and wave. The CSV export has status and wave columns.
+- **Clusters (`/clusters`)**: the same cluster table, with filters for flags, labels (cluster, node and machine pool labels), status and wave. The CSV export has status and wave columns.
 - **Cluster page (`/clusters/<site>/<cluster>`)**: a migration sheet with nodes grouped by machine pool, CNI, CIDRs, databases found, and the Watch out flags for that cluster.
 - **Watch out flags** mark things that need a decision before a move, for example `node-pinned-pv`, `database`, `external-ip`, `nodeport`, `host-network`, `k8s<1.32` and `privileged/hostpath`. Each flag links to the cluster page section with the rows behind it.
 - **Floating IPs**: the number of distinct addresses a cluster needs to keep. It counts LoadBalancer Service addresses (status ingress and a pinned `spec.loadBalancerIP`), Service `spec.externalIPs`, ingress controller LB addresses and node ExternalIP addresses, plus 1 for the control plane endpoint when Rancher shows one. Each address counts once, under the first source that has it (LoadBalancer, then ingress LB, then `spec.externalIPs`, then node ExternalIP), so the sources add up to the total. The `external-ip` Watch out flag shows when a LoadBalancer address, a Service `spec.externalIPs` address or an ingress LB address exists; node ExternalIP addresses and the control plane endpoint count as floating IPs but do not set it. The "External IP" column on the cluster page is only the `spec.externalIPs` source, so `external-ip` can show while that column is 0 (for example when the only address is an ingress LB address). IPs that NSX assigns outside Kubernetes (for example SNAT or manual NAT rules) are not visible to the app and are not in this count.
@@ -590,7 +590,7 @@ Build the image and run it against the dev Rancher. This needs `.env` and `dev/c
 Run these commands from the repo root.
 
 ```bash
-docker build -t rancher-inventory:1.2.0-dev .
+docker build -t rancher-inventory:1.2.1-dev .
 
 mkdir -p dev/data
 docker run -d --name rancher-inventory \
@@ -600,7 +600,7 @@ docker run -d --name rancher-inventory \
   -v $PWD/dev/data:/data \
   -p 8443:8443 \
   --read-only --tmpfs /tmp --cap-drop ALL \
-  rancher-inventory:1.2.0-dev
+  rancher-inventory:1.2.1-dev
 docker logs -f rancher-inventory
 ```
 
