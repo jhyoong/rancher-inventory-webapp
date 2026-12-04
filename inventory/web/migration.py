@@ -24,6 +24,19 @@ SEVERAL_LB = "several-lb-implementations"
 CLASS_ORDER = ("empty", "stateless", "stateful", "stateful-helm", "stateful-crd", "stateful-helm-crd", NOT_COLLECTED)
 TOP_N = 10
 
+# node-role.kubernetes.io/<role> labels (derived as node "roles") that mark a control plane node;
+# "controlplane" is the RKE1 spelling, "master" the pre-1.20 one
+CONTROL_PLANE_ROLES = frozenset({"control-plane", "controlplane", "master", "etcd"})
+
+
+def node_role_group(roles: list[str] | None) -> str:
+    """'mixed' for a control plane or etcd node that also has the worker role, 'control_plane'
+    for one without it, else 'worker' (also nodes without role labels, as on EKS/AKS/GKE)."""
+    roles = set(roles or [])
+    if roles & CONTROL_PLANE_ROLES:
+        return "mixed" if "worker" in roles else "control_plane"
+    return "worker"
+
 
 def lb_implementation(lb_class: str | None, annotation_keys: list[str], rules: Rules) -> str:
     for name, impl in rules.network["lb_implementations"].items():
@@ -581,6 +594,12 @@ def site_overview(conn: sqlite3.Connection, rules: Rules, site: str | None = Non
     ):
         os_all.setdefault((r["site"], r["cluster_id"]), {})[r["os"]] = r["nodes"]
 
+    node_groups = {"control_plane": 0, "worker": 0, "mixed": 0}
+    for r in conn.execute(
+        f"SELECT json_extract(r.data, '$.roles') AS roles FROM resources r WHERE r.kind = 'nodes'{r_where}", r_args
+    ):
+        node_groups[node_role_group(json.loads(r["roles"]) if r["roles"] else [])] += 1
+
     def os_sum(keys) -> list[dict]:
         sums: dict[str, int] = {}
         for k in keys:
@@ -610,6 +629,9 @@ def site_overview(conn: sqlite3.Connection, rules: Rules, site: str | None = Non
         "totals": {
             "clusters": len(rows),
             "nodes": sum(n for per in os_all.values() for n in per.values()),
+            "control_plane_nodes": node_groups["control_plane"],
+            "worker_nodes": node_groups["worker"],
+            "mixed_nodes": node_groups["mixed"],
             "cpu_alloc_m": sum(r["cpu_alloc_m"] or 0 for r in rows),
             "mem_alloc_b": sum(r["mem_alloc_b"] or 0 for r in rows),
             "pv_count": sum(r["pv_count"] for r in rows),

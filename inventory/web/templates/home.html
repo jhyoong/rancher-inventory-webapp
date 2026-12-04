@@ -14,6 +14,10 @@
 <div class="cards">
   <div class="card"><div class="num">{{ t.clusters }}</div>Clusters</div>
   <div class="card"><div class="num">{{ t.nodes }}</div>Nodes</div>
+  {% set role_src = "Grouped by node-role.kubernetes.io/<role> labels. The three node groups add up to Nodes." %}
+  <div class="card"><div class="num">{{ t.control_plane_nodes }}</div>Control plane nodes <span class="info" tabindex="0" role="note" data-tip="A control-plane, controlplane, master or etcd role and no worker role. Etcd-only nodes count here. {{ role_src }}" aria-label="How control plane nodes are counted: a control-plane, controlplane, master or etcd role and no worker role. Etcd-only nodes count here. {{ role_src }}">i</span></div>
+  <div class="card"><div class="num">{{ t.worker_nodes }}</div>Worker nodes <span class="info" tabindex="0" role="note" data-tip="No control-plane, controlplane, master or etcd role: nodes with the worker role, other roles only, or no role labels at all (usual on EKS, AKS, GKE and imported clusters). {{ role_src }}" aria-label="How worker nodes are counted: no control-plane, controlplane, master or etcd role, including nodes with no role labels. {{ role_src }}">i</span></div>
+  <div class="card"><div class="num">{{ t.mixed_nodes }}</div>Mixed-role nodes <span class="info" tabindex="0" role="note" data-tip="A control-plane, controlplane, master or etcd role together with the worker role, such as all-in-one RKE2 nodes. {{ role_src }}" aria-label="How mixed-role nodes are counted: a control plane or etcd role together with the worker role. {{ role_src }}">i</span></div>
   <div class="card"><div class="num">{{ (t.cpu_alloc_m | cores) if t.cpu_alloc_m else "not available" }}</div>vCPU allocatable</div>
   <div class="card"><div class="num">{{ (t.mem_alloc_b | gib) if t.mem_alloc_b else "not available" }}</div>GiB memory allocatable</div>
   <div class="card"><div class="num">{{ t.pv_count }}</div>Persistent volumes{% if t.pv_count %} ({{ t.pv_bytes | size }}){% endif %}</div>

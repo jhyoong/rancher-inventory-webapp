@@ -172,6 +172,19 @@ a.badge:hover { border-color: var(--accent); }
 }
 
 a.card { display: block; text-decoration: none; }
+/* Info marker with a hover/focus explanation (data-tip), no script needed */
+.info {
+  position: relative; display: inline-block; width: 1.05em; height: 1.05em; line-height: 1.05em;
+  border: 1px solid currentColor; border-radius: 50%; text-align: center; font-size: 0.75rem;
+  font-style: italic; font-weight: 600; cursor: help; vertical-align: 0.1em;
+}
+.info:hover::after, .info:focus::after {
+  content: attr(data-tip); position: absolute; z-index: 10; top: 1.5em; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 18rem; padding: 0.5rem 0.65rem; white-space: normal; text-align: left;
+  font-style: normal; font-weight: 400; font-size: 0.8rem; line-height: 1.35;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
 a.card:hover, a.card:focus-visible { border-color: var(--accent); }
 
 /* Charts */
