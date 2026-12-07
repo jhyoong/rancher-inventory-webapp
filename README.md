@@ -4,7 +4,7 @@ A web app that keeps a daily inventory of every downstream cluster managed by on
 
 The full design is in [Rancher Inventory Tool Implementation Plan (single image, airgap).md](<Rancher Inventory Tool Implementation Plan (single image, airgap).md>).
 
-Status: version 1.2.1. Plans 1 and 2, the migration views, migration tracking, custom columns and cluster members are built and tested on the dev machine against the dev Rancher, in Docker, including a restore and an upgrade drill. The Rancher users page (1.2.0) is covered by offline tests only so far. The `linux/amd64` image is built for the airgap; the install on the airgap host itself is not done yet (see [Airgap install](#airgap-install)).
+Status: version 1.2.2. Plans 1 and 2, the migration views, migration tracking, custom columns and cluster members are built and tested on the dev machine against the dev Rancher, in Docker, including a restore and an upgrade drill. The Rancher users page (1.2.0) is covered by offline tests only so far. The `linux/amd64` image is built for the airgap; the install on the airgap host itself is not done yet (see [Airgap install](#airgap-install)).
 
 ## Contents
 
@@ -417,7 +417,7 @@ cd /opt/rancher-inventory
 
 # 1. Check URLs, tokens, CA files and RBAC for every site
 docker run --rm --env-file .env -v $PWD/config:/config:ro \
-  rancher-inventory:1.2.1 check-config
+  rancher-inventory:1.2.2 check-config
 
 # 2. Run
 docker run -d --name rancher-inventory --restart unless-stopped \
@@ -426,7 +426,7 @@ docker run -d --name rancher-inventory --restart unless-stopped \
   -v $PWD/data:/data \
   -p 8443:8443 \
   --read-only --tmpfs /tmp --cap-drop ALL \
-  rancher-inventory:1.2.1
+  rancher-inventory:1.2.2
 ```
 
 `check-config` reports for each site: URL reachable and TLS trusted, token valid and days to expiry, number of clusters visible, and which kinds return 403 on one sample cluster. Fix any 403 by adding the missing rule to the RoleTemplate.
@@ -442,10 +442,10 @@ The image tar is built on a connected machine and carried across. Nothing is dow
 The build installs exactly the package versions in `uv.lock`, checked by hash. Build for the CPU architecture of the airgap VM (`linux/amd64` here; use `linux/arm64` if `uname -m` on the VM prints `aarch64`).
 
 ```bash
-docker buildx build --platform linux/amd64 -t rancher-inventory:1.2.1 --load .
+docker buildx build --platform linux/amd64 -t rancher-inventory:1.2.2 --load .
 mkdir -p dist
-docker save rancher-inventory:1.2.1 | gzip > dist/rancher-inventory-1.2.1.tar.gz
-(cd dist && shasum -a 256 rancher-inventory-1.2.1.tar.gz > rancher-inventory-1.2.1.tar.gz.sha256)
+docker save rancher-inventory:1.2.2 | gzip > dist/rancher-inventory-1.2.2.tar.gz
+(cd dist && shasum -a 256 rancher-inventory-1.2.2.tar.gz > rancher-inventory-1.2.2.tar.gz.sha256)
 ```
 
 Carry across: the tar, its `.sha256` file, `config/sites.yaml`, any CA and TLS files, and `deploy/` if you use the extended role. Do not carry `.env`; write it on the airgap host.
@@ -457,8 +457,8 @@ Carry across: the tar, its `.sha256` file, `config/sites.yaml`, any CA and TLS f
 curl -m 5 https://pypi.org
 
 # 1. Verify and load the image
-sha256sum -c rancher-inventory-1.2.1.tar.gz.sha256
-docker load < rancher-inventory-1.2.1.tar.gz
+sha256sum -c rancher-inventory-1.2.2.tar.gz.sha256
+docker load < rancher-inventory-1.2.2.tar.gz
 
 # 2. Folders and .env as in "Files on the host" and "The .env file"
 sudo chown 10001 /opt/rancher-inventory/data
@@ -509,6 +509,7 @@ Upgrading from 1.1.x to 1.2.0 moves the database from schema 6 to schema 7 (`007
 The pages are built for planning a move from VMware and NSX to Nutanix NKP.
 
 - **Overview (`/`)**: a site picker, fleet totals, charts, a table of clusters, and a "Removed from Rancher" table. The summary charts show totals, not one bar per cluster, so they stay readable as the fleet grows: capacity, clusters by class, clusters per flag, the 10 largest clusters (switch between vCPU and memory), clusters per site by class, floating IP needs by source, node operating system images, and persistent volumes by storage class.
+- **Node tiles** (on the overview): Nodes is split into Control plane, Worker and Mixed-role nodes from each node's `node-role.kubernetes.io/<role>` labels, and the three add up to Nodes. Control plane means a `control-plane`, `controlplane`, `master` or `etcd` role without `worker` (etcd-only nodes count here). Mixed means one of those roles plus `worker`. Worker is every other node, including nodes with no role labels (usual on EKS, AKS, GKE and imported clusters). Hover over or focus the "i" on each tile to see its rule.
 - **Remaining / All clusters**: a toggle on the overview. "Remaining" is the default and counts only clusters with status not started, planned or in progress. "All" counts every cluster.
 - **Migration progress charts** (on the overview): clusters per status, status per site, and status per wave.
 - **Migration tracking**: each cluster has a status (not started, planned, in progress, migrated, decommissioned, won't migrate), a wave and a note. Edit them on the cluster page, where the change history is also shown. Both roles, admin and viewer, can edit them. The collector does not change them.
@@ -590,7 +591,7 @@ Build the image and run it against the dev Rancher. This needs `.env` and `dev/c
 Run these commands from the repo root.
 
 ```bash
-docker build -t rancher-inventory:1.2.1-dev .
+docker build -t rancher-inventory:1.2.2-dev .
 
 mkdir -p dev/data
 docker run -d --name rancher-inventory \
@@ -600,7 +601,7 @@ docker run -d --name rancher-inventory \
   -v $PWD/dev/data:/data \
   -p 8443:8443 \
   --read-only --tmpfs /tmp --cap-drop ALL \
-  rancher-inventory:1.2.1-dev
+  rancher-inventory:1.2.2-dev
 docker logs -f rancher-inventory
 ```
 
